@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Linear Diophantine Equation Solver</title>
+    <style>
+        :root {
+            --deep-blue: #1a2a6c;
+            --mid-blue: #2c5364;
+            --light-blue: #b2d8e5;
+            --soft-white: #f0f7ff;
+            --accent-blue: #00d2ff;
+            --glass-blue: rgba(255, 255, 255, 0.85);
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            font-family: 'Segoe UI', Roboto, sans-serif;
+            margin: 0;
+            padding: 20px;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            background: linear-gradient(135deg, #1a2a6c, #2c5364, #203a43);
+            overflow-x: hidden;
+            color: var(--deep-blue);
+        }
+
+        /* Animated Canvas Background */
+        #canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            z-index: -1;
+        }
+
+        .container {
+            max-width: 850px;
+            width: 100%;
+            background: var(--glass-blue);
+            backdrop-filter: blur(12px);
+            padding: 40px;
+            border-radius: 24px;
+            box-shadow: 0 20px 50px rgba(26, 42, 108, 0.4);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            animation: slideUp 0.8s cubic-bezier(0.2, 0.8, 0.2, 1);
+            margin-top: 40px;
+        }
+
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(50px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+
+        h1 {
+            font-family: 'Georgia', serif;
+            color: var(--deep-blue);
+            margin: 0;
+            font-size: 2.5em;
+            letter-spacing: -1px;
+        }
+
+        .equation-builder {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+            padding: 30px;
+            background: rgba(44, 83, 100, 0.05);
+            border-radius: 18px;
+            border: 2px solid var(--light-blue);
+        }
+
+        input {
+            width: 90px;
+            padding: 15px;
+            border: 2px solid var(--light-blue);
+            border-radius: 12px;
+            font-size: 20px;
+            text-align: center;
+            transition: all 0.3s;
+            font-family: 'Courier New', monospace;
+            font-weight: bold;
+            color: var(--deep-blue);
+            background: white;
+        }
+
+        input:focus {
+            border-color: var(--accent-blue);
+            transform: scale(1.05);
+            outline: none;
+            box-shadow: 0 5px 15px rgba(0, 210, 255, 0.2);
+        }
+
+        .math-symbol {
+            font-size: 24px;
+            font-weight: bold;
+            color: var(--mid-blue);
+            font-family: "Times New Roman", serif;
+        }
+
+        button {
+            padding: 15px 40px;
+            background: var(--deep-blue);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(26, 42, 108, 0.3);
+        }
+
+        button:hover {
+            background: var(--mid-blue);
+            transform: translateY(-3px);
+            box-shadow: 0 8px 25px rgba(0, 210, 255, 0.3);
+        }
+
+        .result-section {
+            margin-top: 30px;
+            display: none;
+        }
+
+        .card {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 20px;
+            box-shadow: 0 5px 15px rgba(26, 42, 108, 0.05);
+            opacity: 0;
+            transform: translateY(20px);
+            border: 1px solid var(--soft-white);
+        }
+
+        .card.show {
+            animation: reveal 0.5s forwards;
+        }
+
+        @keyframes reveal {
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        h3 { color: var(--mid-blue); margin-top: 0; border-bottom: 2px solid var(--soft-white); padding-bottom: 10px; }
+
+        .status-banner {
+            padding: 15px;
+            border-radius: 12px;
+            font-weight: bold;
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .blue-terminal {
+            background: #e1f5fe;
+            color: var(--deep-blue);
+            padding: 20px;
+            border-radius: 12px;
+            font-family: 'Consolas', 'Monaco', monospace;
+            overflow-x: auto;
+            border-left: 6px solid var(--accent-blue);
+            line-height: 1.6;
+        }
+
+        .val-highlight { color: #0077be; font-weight: 800; }
+        .step-highlight { color: #0288d1; font-style: italic; }
+
+        .solution-box {
+            border: 2px solid var(--light-blue);
+            background: #f0faff;
+            padding: 25px;
+            border-radius: 15px;
+            color: var(--deep-blue);
+        }
+
+        .status-success { background: #e3f2fd; color: #1976d2; border: 1px solid #bbdefb; }
+        .status-error { background: #fff1f1; color: #d32f2f; border: 1px solid #ffcdd2; }
+    </style>
+</head>
+<body>
+
+<canvas id="canvas"></canvas>
+
+<div class="container">
+    <header>
+        <h1>Linear Diophantine Equation Solver</h1>
+    </header>
+
+    <div class="equation-builder">
+        <input type="number" id="a" placeholder="a">
+        <span class="math-symbol">x +</span>
+        <input type="number" id="b" placeholder="b">
+        <span class="math-symbol">y =</span>
+        <input type="number" id="c" placeholder="c">
+        <button onclick="runSolver()">Solve Equations</button>
+    </div>
+
+    <div id="results" class="result-section">
+        <div id="status" class="status-banner"></div>
+        
+        <div id="step1" class="card">
+            <h3>I. Euclidean Algorithm</h3>
+            <div id="forward" class="blue-terminal"></div>
+        </div>
+
+        <div id="step2" class="card">
+            <h3>II. Back-Substitution Process</h3>
+            <div id="backward" class="blue-terminal"></div>
+        </div>
+
+        <div id="step3" class="card">
+            <h3>III. Complete Solution Set</h3>
+            <div id="final" class="solution-box"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // --- Ombre Blue Canvas Animation ---
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    let points = [];
+
+    function initCanvas() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        points = [];
+        for(let i=0; i<60; i++) {
+            points.push({
+                x: Math.random() * canvas.width,
+                y: Math.random() * canvas.height,
+                vx: (Math.random() - 0.5) * 0.4,
+                vy: (Math.random() - 0.5) * 0.4,
+                r: Math.random() * 2 + 1
+            });
+        }
+    }
+
+    function animate() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        // Soft Blue lines
+        ctx.strokeStyle = 'rgba(178, 216, 229, 0.15)';
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
+        
+        points.forEach((p, i) => {
+            p.x += p.vx;
+            p.y += p.vy;
+            if(p.x < 0 || p.x > canvas.width) p.vx *= -1;
+            if(p.y < 0 || p.y > canvas.height) p.vy *= -1;
+            
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.r, 0, Math.PI*2);
+            ctx.fill();
+
+            for(let j=i+1; j<points.length; j++) {
+                let p2 = points[j];
+                let dist = Math.hypot(p.x - p2.x, p.y - p2.y);
+                if(dist < 160) {
+                    ctx.beginPath();
+                    ctx.moveTo(p.x, p.y);
+                    ctx.lineTo(p2.x, p2.y);
+                    ctx.stroke();
+                }
+            }
+        });
+        requestAnimationFrame(animate);
+    }
+
+    window.addEventListener('resize', initCanvas);
+    initCanvas();
+    animate();
+
+    // --- Math Engine ---
+    function runSolver() {
+        const a = parseInt(document.getElementById('a').value);
+        const b = parseInt(document.getElementById('b').value);
+        const c = parseInt(document.getElementById('c').value);
+        
+        if (isNaN(a) || isNaN(b) || isNaN(c)) return;
+
+        const resArea = document.getElementById('results');
+        const cards = document.querySelectorAll('.card');
+        resArea.style.display = 'block';
+        cards.forEach(c => c.classList.remove('show'));
+
+        const g = gcd(Math.abs(a), Math.abs(b));
+        const status = document.getElementById('status');
+
+        if (c % g !== 0) {
+            status.className = "status-banner status-error";
+            status.innerHTML = `No Solution: gcd(${a}, ${b}) = ${g}, which does not divide ${c}.`;
+            return;
+        }
+
+        status.className = "status-banner status-success";
+        status.innerHTML = `Solution Exists: gcd(${a}, ${b}) = ${g}, and ${g} | ${c}.`;
+
+        setTimeout(() => cards[0].classList.add('show'), 100);
+        setTimeout(() => cards[1].classList.add('show'), 350);
+        setTimeout(() => cards[2].classList.add('show'), 600);
+
+        // Forward Pass
+        let r1 = Math.abs(a), r2 = Math.abs(b);
+        let fSteps = "";
+        while (r2 !== 0) {
+            let q = Math.floor(r1 / r2);
+            let r = r1 % r2;
+            fSteps += `${r1} = (${q} × <span class="val-highlight">${r2}</span>) + <span class="step-highlight">${r}</span><br>`;
+            r1 = r2; r2 = r;
+        }
+        document.getElementById('forward').innerHTML = fSteps || "Already at GCD.";
+
+        // Extended Euclidean
+        let x0 = 1, x1 = 0, y0 = 0, y1 = 1;
+        let ta = Math.abs(a), tb = Math.abs(b);
+        let bSteps = "Expressing GCD as a linear combination:<br>";
+        
+        while (tb !== 0) {
+            let q = Math.floor(ta / tb);
+            let r = ta % tb;
+            if(r !== 0) bSteps += `<span class="step-highlight">${r}</span> = ${ta} - (${q} × ${tb})<br>`;
+            let nextX = x0 - q * x1;
+            let nextY = y0 - q * y1;
+            ta = tb; tb = r;
+            x0 = x1; x1 = nextX;
+            y0 = y1; y1 = nextY;
+        }
+        
+        let x_gcd = (a < 0) ? -x0 : x0;
+        let y_gcd = (b < 0) ? -y0 : y0;
+        bSteps += `<br>Result: ${a}(${x_gcd}) + ${b}(${y_gcd}) = ${g}`;
+        document.getElementById('backward').innerHTML = bSteps;
+
+        // Scaling
+        const scale = c/g;
+        const px = x_gcd * scale;
+        const py = y_gcd * scale;
+        
+        document.getElementById('final').innerHTML = `
+            <p><strong>Particular Solution (x₀, y₀):</strong><br>
+            x₀ = <span class="val-highlight">${px}</span>, 
+            y₀ = <span class="val-highlight">${py}</span></p>
+            <p><strong>General Solution (k ∈ ℤ):</strong><br>
+            x = ${px} + (${b/g})k<br>
+            y = ${py} - (${a/g})k</p>
+        `;
+    }
+
+    function gcd(a, b) {
+        return b === 0 ? a : gcd(b, a % b);
+    }
+</script>
+
+</body>
+</html>
